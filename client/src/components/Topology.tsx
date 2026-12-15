@@ -62,6 +62,8 @@ export function Topology({
   const held = useHeldRooms(world);
   const map = useMapBox();
   const verified = Boolean(world.crisisBefore && world.verification.allPassed);
+  const fx = useRoomEffects(world);
+  const anyBroken = NODES.some((node) => byId[node.id].health !== "healthy");
 
   return (
     <section className="panel hero-floor">
@@ -69,7 +71,7 @@ export function Topology({
         <h2>Workshop</h2>
         <span className="quiet">{verified ? "Sleigh cleared for takeoff" : "Select a room"}</span>
       </div>
-      <div className="map-wrap" ref={map.ref}>
+      <div className={`map-wrap${fx.shaking ? " floor-shaking" : ""}${fx.strobe ? " floor-strobe" : ""}${anyBroken ? " floor-hazard" : ""}`} ref={map.ref}>
         {verified && (
           <div className="sleigh-wrap">
             <svg className="sleigh" viewBox="0 0 88 28" aria-hidden="true">
@@ -81,11 +83,29 @@ export function Topology({
           </div>
         )}
         <svg viewBox={`0 0 ${VIEW.w} ${VIEW.h}`} className="map-svg" role="img" aria-label="Workshop topology">
+          <defs>
+            <radialGradient id="fx-core">
+              <stop offset="0" stopColor="#fff3d0" />
+              <stop offset="0.35" stopColor="#ff9a2e" />
+              <stop offset="1" stopColor="#e4361f" stopOpacity="0" />
+            </radialGradient>
+            <radialGradient id="fx-hearth">
+              <stop offset="0" stopColor="#ffb347" stopOpacity="0.55" />
+              <stop offset="0.6" stopColor="#d4a64a" stopOpacity="0.14" />
+              <stop offset="1" stopColor="#d4a64a" stopOpacity="0" />
+            </radialGradient>
+            <radialGradient id="fx-halo">
+              <stop offset="0" stopColor="#3ba56c" stopOpacity="0.5" />
+              <stop offset="1" stopColor="#3ba56c" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          <ellipse className="hearth-glow" cx="665" cy="200" rx="150" ry="62" fill="url(#fx-hearth)" />
           {CORRIDORS.map((corridor) => {
             const tone = corridorTone(byId[corridor.from].health, byId[corridor.to].health, Boolean(corridor.stalls && stalled));
             return (
               <g key={corridor.id}>
                 <path id={corridor.id} d={corridor.d} fill="none" stroke={tone.stroke} strokeWidth="1.5" strokeDasharray={tone.dash} />
+                {motion && tone.pulse && <path className="lane-flow" d={corridor.d} fill="none" stroke="#d4a64a" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="3 15" />}
                 {motion && tone.pulse && (
                   <circle r="4" fill="#d4a64a">
                     <animateMotion dur="3.8s" repeatCount="indefinite">
@@ -97,10 +117,14 @@ export function Topology({
             );
           })}
           <rect x="590" y="176" width="150" height="48" rx="8" fill="#131f1a" stroke="#d4a64a" />
-          <text x="665" y="196" textAnchor="middle" fill="#d4a64a" fontFamily="IBM Plex Sans, sans-serif" fontSize="14">
+          <g className="hearth-fire" aria-hidden="true">
+            <path className="flame f1" d="M648 176 q-5 -10 1 -18 q1 7 6 9 q2 -5 -1 -10 q10 7 6 19z" fill="#ff9a2e" />
+            <path className="flame f2" d="M672 176 q-4 -8 1 -15 q1 6 5 8 q1 -4 0 -8 q8 6 5 15z" fill="#ffd27a" />
+          </g>
+          <text x="665" y="196" textAnchor="middle" fill="#d4a64a" fontFamily="IBM Plex Sans, sans-serif" fontSize="18" fontWeight="600">
             Dispatch hearth
           </text>
-          <text x="665" y="214" textAnchor="middle" fill="#aeb8a8" fontFamily="IBM Plex Sans, sans-serif" fontSize="12">
+          <text x="665" y="214" textAnchor="middle" fill="#aeb8a8" fontFamily="IBM Plex Sans, sans-serif" fontSize="15">
             Sleigh pad
           </text>
           {NODES.map((node) => {
@@ -131,28 +155,67 @@ export function Topology({
                   strokeWidth={working ? 2 : 1}
                 />
                 <rect x={node.x + 14} y={node.y + 20} width="8" height="8" fill={color} />
-                <text x={node.x + 30} y={node.y + 28} fill="#f3ede2" fontFamily="IBM Plex Sans, sans-serif" fontSize="15">
+                <text x={node.x + 30} y={node.y + 28} fill="#f3ede2" fontFamily="IBM Plex Sans, sans-serif" fontSize="19" fontWeight="600">
                   {state.name.replace("North Pole ", "").replace("Sleigh ", "")}
                 </text>
-                <text x={node.x + 14} y={node.y + 56} fill={color} fontFamily="IBM Plex Mono, monospace" fontSize="13">
+                <text x={node.x + 14} y={node.y + 56} fill={color} fontFamily="IBM Plex Mono, monospace" fontSize="17" fontWeight="500">
                   {state.health}
                 </text>
-                <text x={node.x + 14} y={node.y + 76} fill="#7f8c80" fontFamily="IBM Plex Mono, monospace" fontSize="12">
+                <text x={node.x + 14} y={node.y + 76} fill="#7f8c80" fontFamily="IBM Plex Mono, monospace" fontSize="15">
                   {state.latencyMs >= 30000 ? "timeout" : `${state.latencyMs} ms`} · {errorPercent(state.errorRate)} errors
                 </text>
+                {state.health !== "healthy" && (
+                  <g className={`hazard ${state.health}`} aria-hidden="true" pointerEvents="none">
+                    <rect className="hazard-glow" x={node.x} y={node.y} width={node.w} height={node.h} rx="8" fill="rgba(201,64,56,0.10)" stroke="#e4361f" strokeWidth="2" />
+                    <circle className="beacon-halo" cx={node.x + node.w - 22} cy={node.y + 22} r="7" fill="#e4361f" />
+                    <circle className="beacon" cx={node.x + node.w - 22} cy={node.y + 22} r="5" fill="#ff3b2f" />
+                    <g transform={`translate(${node.x + node.w - 64} ${node.y + node.h - 6})`}>
+                      <path className="flame f1" d="M0 0 q-6 -12 1 -22 q1 8 7 11 q2 -6 -1 -12 q12 8 7 23z" fill="#e4361f" />
+                      <path className="flame f2" d="M20 0 q-5 -10 1 -18 q1 7 6 9 q2 -5 -1 -9 q10 7 6 18z" fill="#ff9a2e" />
+                      <path className="flame f3" d="M38 0 q-5 -9 1 -16 q1 6 5 8 q1 -4 0 -8 q9 6 5 16z" fill="#ffd27a" />
+                    </g>
+                  </g>
+                )}
               </g>
             );
           })}
+          <g className="fx-layer" pointerEvents="none" aria-hidden="true">
+            {fx.effects.map((effect) => {
+              const node = NODES.find((n) => n.id === effect.id);
+              if (!node) return null;
+              const cx = node.x + node.w / 2;
+              const cy = node.y + node.h / 2;
+              return effect.kind === "blast" ? <Blast key={effect.key} cx={cx} cy={cy} /> : <Celebrate key={effect.key} cx={cx} cy={cy} />;
+            })}
+          </g>
+          {motion && (
+            <g className="floor-snow" pointerEvents="none" aria-hidden="true">
+              {SNOW.map((flake, index) => (
+                <circle
+                  key={index}
+                  className="flake"
+                  cx={flake.x}
+                  cy={-6}
+                  r={flake.r}
+                  fill="#f3ede2"
+                  style={{ animationDuration: `${flake.dur}s`, animationDelay: `-${flake.delay}s`, ["--drift" as string]: `${flake.drift}px` }}
+                />
+              ))}
+            </g>
+          )}
         </svg>
         {CREW.map((bot, index) => {
           const agent = world.mission.agents[bot.role];
           const room = held[bot.role];
           const spot = placeBot(room, bot.role, map.size);
           const showBubble = agent.statusText !== "Standing by";
+          // Side bubbles sit to the left of the elf; flip them to the right when there isn't room on the left.
+          const bubbleWidth = agent.statusText.length * 8.2 + 24;
+          const flipSide = room !== "hearth" && spot.x - 6 - bubbleWidth < 4;
           return (
             <div key={bot.role} className={`floor-bot ring-${bot.role}`} style={{ transform: `translate(${spot.x}px, ${spot.y}px)` }}>
               <div className="bob" style={{ animationDelay: `${index * 0.35}s` }}>
-                {showBubble && <span className={room === "hearth" ? "bubble" : "bubble side"}>{agent.statusText}</span>}
+                {showBubble && <span className={room === "hearth" ? "bubble" : flipSide ? "bubble side side-right" : "bubble side"}>{agent.statusText}</span>}
                 <img src={bot.src} alt={bot.name} width={46} height={46} />
               </div>
             </div>
@@ -301,4 +364,114 @@ function useMotion(): boolean {
     return () => query.removeEventListener("change", apply);
   }, []);
   return allowed;
+}
+
+const SNOW = Array.from({ length: 28 }, (_, i) => ({
+  x: (i * 53 + (i % 5) * 31) % VIEW.w,
+  r: 1.2 + (i % 4) * 0.5,
+  dur: 14 + ((i * 7) % 12),
+  delay: (i * 3.3) % 20,
+  drift: ((i % 7) - 3) * 14,
+}));
+
+const SPARK_COUNT = 12;
+
+function Blast({ cx, cy }: { cx: number; cy: number }) {
+  return (
+    <g transform={`translate(${cx} ${cy})`}>
+      <circle className="fx-core" r="70" fill="url(#fx-core)" />
+      <circle className="fx-ring r1" r="64" fill="none" stroke="#ff7a2e" strokeWidth="5" />
+      <circle className="fx-ring r2" r="64" fill="none" stroke="#ffd27a" strokeWidth="3" />
+      {Array.from({ length: SPARK_COUNT }, (_, i) => {
+        const angle = (i / SPARK_COUNT) * Math.PI * 2 + (i % 3) * 0.11;
+        const dist = 90 + (i % 4) * 22;
+        return (
+          <circle
+            key={i}
+            className="fx-spark"
+            r={2.5 + (i % 3)}
+            fill={i % 2 ? "#ffd27a" : "#ff6a2e"}
+            style={{ ["--dx" as string]: `${Math.cos(angle) * dist}px`, ["--dy" as string]: `${Math.sin(angle) * dist * 0.7}px` }}
+          />
+        );
+      })}
+      {[-46, -16, 16, 46].map((dx, i) => (
+        <circle key={dx} className="fx-smoke" cx={dx} cy={10} r={14 + (i % 2) * 5} fill="#1b1f1c" style={{ animationDelay: `${0.12 + i * 0.09}s` }} />
+      ))}
+    </g>
+  );
+}
+
+function Celebrate({ cx, cy }: { cx: number; cy: number }) {
+  const count = 14;
+  return (
+    <g transform={`translate(${cx} ${cy})`}>
+      <circle className="fx-halo" r="80" fill="url(#fx-halo)" />
+      <circle className="fx-ring ok" r="70" fill="none" stroke="#3ba56c" strokeWidth="4" />
+      {Array.from({ length: count }, (_, i) => {
+        const angle = (i / count) * Math.PI * 2 + 0.2;
+        const dist = 70 + (i % 3) * 24;
+        return (
+          <path
+            key={i}
+            className="fx-sparkle"
+            d="M0 -6 L1.6 -1.6 L6 0 L1.6 1.6 L0 6 L-1.6 1.6 L-6 0 L-1.6 -1.6Z"
+            fill={i % 2 ? "#d4a64a" : "#4fe08f"}
+            style={{ ["--dx" as string]: `${Math.cos(angle) * dist}px`, ["--dy" as string]: `${Math.sin(angle) * dist * 0.7}px` }}
+          />
+        );
+      })}
+    </g>
+  );
+}
+
+type RoomEffect = { key: number; id: ServiceId; kind: "blast" | "celebrate" };
+
+function useRoomEffects(world: PublicWorld): { effects: RoomEffect[]; shaking: boolean; strobe: boolean } {
+  const [effects, setEffects] = useState<RoomEffect[]>([]);
+  const [shaking, setShaking] = useState(false);
+  const [strobe, setStrobe] = useState(false);
+  const prev = useRef<{ health: Partial<Record<ServiceId, Health>>; scenario: string | null; version: number } | null>(null);
+  const counter = useRef(0);
+  const healthSig = NODES.map((node) => world.services.find((service) => service.id === node.id)?.health ?? "healthy").join(",");
+
+  useEffect(() => {
+    const health: Partial<Record<ServiceId, Health>> = {};
+    for (const node of NODES) health[node.id] = world.services.find((service) => service.id === node.id)?.health ?? "healthy";
+    const before = prev.current;
+    prev.current = { health, scenario: world.activeScenario ?? null, version: world.stateVersion };
+    if (!before) return;
+    const injected = world.activeScenario !== null && world.activeScenario !== before.scenario;
+    const fresh: RoomEffect[] = [];
+    let blasted = false;
+    for (const node of NODES) {
+      const was = before.health[node.id] ?? "healthy";
+      const now = health[node.id] ?? "healthy";
+      const worse = (was === "healthy" && now !== "healthy") || (was === "degraded" && now === "offline") || (injected && now !== "healthy" && world.stateVersion !== before.version);
+      if (worse) {
+        fresh.push({ key: ++counter.current, id: node.id, kind: "blast" });
+        blasted = true;
+      } else if (was !== "healthy" && now === "healthy") {
+        fresh.push({ key: ++counter.current, id: node.id, kind: "celebrate" });
+      }
+    }
+    if (fresh.length === 0) return;
+    setEffects((current) => [...current, ...fresh]);
+    const keys = new Set(fresh.map((effect) => effect.key));
+    const hasBlast = blasted;
+    const timers: number[] = [];
+    timers.push(window.setTimeout(() => setEffects((current) => current.filter((effect) => !keys.has(effect.key))), 1500));
+    if (hasBlast) {
+      setShaking(true);
+      setStrobe(true);
+      timers.push(window.setTimeout(() => setShaking(false), 380));
+      timers.push(window.setTimeout(() => setStrobe(false), 1200));
+    }
+    return () => {
+      /* timers intentionally left running so effects always clear */
+      void timers;
+    };
+  }, [healthSig, world.activeScenario, world.stateVersion]);
+
+  return { effects, shaking, strobe };
 }

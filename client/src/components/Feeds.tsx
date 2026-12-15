@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ActivityBadge, WorldEvent } from "@shared/types";
 import { Portrait, actorRole } from "../bots";
 import { roleLabel } from "../format";
@@ -12,12 +12,31 @@ const BEAT: Record<ActivityBadge, string> = {
 };
 
 export function Feeds({ events }: { events: WorldEvent[] }) {
+  const [open, setOpen] = useState(false);
   const activity = events.filter((event) => event.type !== "tool" || event.badge);
   const tools = events.filter((event) => event.type === "tool");
+  const latest = activity.slice(-2).reverse();
   return (
     <div className="stack">
-      <Feed title="Activity" events={activity} empty="Agents report here after a crisis or a mission." render={(event) => <ActivityRow event={event} />} />
-      <Feed title="Tool calls" events={tools} empty="Tool calls from elves and MCP clients land here in order." render={(event) => <ToolRow event={event} />} />
+      <button type="button" className="log-bar" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        <span className="log-title">Live Activity Log ({events.length} event{events.length === 1 ? "" : "s"}) {open ? "▾" : "▸"}</span>
+        {!open && (
+          <span className="log-preview">
+            {latest.length === 0 && <span className="quiet">Waiting for activity</span>}
+            {latest.map((event) => (
+              <span key={event.seq} className="log-line">
+                <span className="nums quiet">{event.ts.slice(11, 19)}Z</span> {event.actor ? roleLabel(event.actor) + " · " : ""}{event.summary}
+              </span>
+            ))}
+          </span>
+        )}
+      </button>
+      {open && (
+        <>
+          <Feed title="Activity" events={activity} empty="Agents report here after a crisis or a mission." render={(event) => <ActivityRow event={event} />} />
+          <Feed title="Tool calls" events={tools} empty="Tool calls land here in order." render={(event) => <ToolRow event={event} />} />
+        </>
+      )}
     </div>
   );
 }

@@ -1,9 +1,58 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
 import path from "node:path";
 import express, { type Express } from "express";
 import { DISASTERS, HUMAN_OPERATOR, type AgentRole, type AgentRunState, type WorkshopRoom } from "../shared/types.js";
 import { missingKeyMessage, startMission } from "./mission.js";
 import { mountMcp } from "./mcp.js";
 import { createWorld, type World } from "./world.js";
+
+
+// File wins whenever GROKBOT_WEBHOOK_SECRET_FILE is set, including when the
+// file is missing or empty. The env var is only used when that file variable is unset.
+function readWebhookSecret(): string {
+  const secretFile = process.env.GROKBOT_WEBHOOK_SECRET_FILE?.trim();
+  if (secretFile) {
+    try {
+      return fs.readFileSync(secretFile, "utf8").trim();
+    } catch {
+      return "";
+    }
+  }
+  return process.env.GROKBOT_WEBHOOK_SECRET?.trim() ?? "";
+}
+
+export function notifyGrokBotWebhook(world: World, goal: string): void {
+  const url = process.env.GROKBOT_WEBHOOK_URL?.trim();
+  if (!url) return;
+  const secret = readWebhookSecret();
+  if (!secret) return;
+  const snapshot = world.toPublic();
+  const body = JSON.stringify({
+    event: "santaops.mission.dispatched",
+    ts: new Date().toISOString(),
+    goal,
+    readiness: snapshot.readiness,
+    blockedGifts: snapshot.blockedGifts,
+    budget: snapshot.budget,
+    activeIncidents: snapshot.incidents.filter((i) => i.status === "open").map((i) => ({ id: i.id, title: i.title, severity: i.severity })),
+    onePasswordVault: {
+      vaultName: snapshot.onePasswordVault.vaultName,
+      plaintextSecretsExposed: snapshot.onePasswordVault.plaintextSecretsExposed,
+      interceptsBlocked: snapshot.onePasswordVault.intercepts.length,
+    },
+  });
+  const t = Math.floor(Date.now() / 1000);
+  const v1 = crypto.createHmac("sha256", secret).update(`${t}.${body}`).digest("hex");
+  void fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-SantaOps-Signature": `t=${t},v1=${v1}`,
+    },
+    body,
+  }).catch(() => {});
+}
 
 export interface AppOptions {
   enableClient?: boolean;
@@ -127,6 +176,7 @@ export function createApp(options: AppOptions = {}): SantaApp {
         ? req.body.goal.trim().slice(0, 500)
         : "Fix everything before midnight. Stay under $5,000.";
     startMission(world, goal);
+    notifyGrokBotWebhook(world, goal);
     res.status(202).json({ ok: true, mission: world.toPublic().mission });
   });
 

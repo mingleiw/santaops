@@ -1,17 +1,11 @@
-# Dependencies and build output
-node_modules/
-dist/
-
-# Secrets — never commit credentials or local env files
+node_modules
+dist
+.DS_Store
+*.log
 .env
 .env.*
 !santaops.env.example
-
-# Temporary logs and local tooling
-*.log
-logs/
-*.tmp
-.DS_Store
+.webhook-secret
 coverage
 .vite
 *.tsbuildinfo

@@ -186,15 +186,19 @@ export function App() {
       />
       <KpiStrip world={world} timeLeft={formatTimeLeft(world.clock)} />
       {banner && <p className="banner">{banner}</p>}
+      {world.budgetPlan && (
+        <div className="solo">
+          <BudgetCheck world={world} />
+        </div>
+      )}
       <Topology world={world} selected={selected} onSelect={setSelected} />
       <div className="solo">
         <VaultPanel world={world} />
       </div>
       <PlanCallout world={world} />
       <RecoveryPayoff world={world} />
-      <div className={world.budgetPlan ? "split" : "solo"}>
+      <div className="solo">
         <Approvals approvals={world.approvals} onDecide={(id, decision) => void decide(id, decision)} />
-        <BudgetCheck world={world} />
       </div>
       <main className="work feeds-only">
         <Feeds events={world.events} />

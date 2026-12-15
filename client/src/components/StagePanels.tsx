@@ -4,24 +4,28 @@ import { gifts, money } from "../format";
 
 export function BudgetCheck({ world }: { world: PublicWorld }) {
   const plan = world.budgetPlan;
+  const [why, setWhy] = useState(false);
   if (!plan) return null;
   return (
     <section className="panel">
-      <h2>Recovery plan</h2>
+      <div className="panel-head">
+        <h2>Recovery plan</h2>
+        <button type="button" className="linkish" style={{ margin: 0 }} onClick={() => setWhy((value) => !value)}>
+          {why ? "Hide details ▾" : "Details ▸"}
+        </button>
+      </div>
       <div className="budget-grid">
         <article>
-          <div className="quiet">Fast option</div>
+          <div className="quiet">Fast</div>
           <strong className="nums" style={{ color: "#c94038" }}>{money(plan.fast.cost)}</strong>
-          <p className="quiet" style={{ margin: "8px 0 0" }}>{plan.fast.verdict}</p>
+          {why && <p className="quiet" style={{ margin: "8px 0 0" }}>{plan.fast.verdict}</p>}
         </article>
         <article>
-          <div className="quiet">Coordinated option</div>
-          <strong className="nums">
+          <div className="quiet">Coordinated</div>
+          <strong className="nums" style={{ color: "#3ba56c" }}>
             {money(plan.coordinated.low)}–{money(plan.coordinated.high)}
           </strong>
-          <p className="quiet" style={{ margin: "8px 0 0" }}>
-            Contain, restore, reroute. {plan.coordinated.verdict}
-          </p>
+          {why && <p className="quiet" style={{ margin: "8px 0 0" }}>Contain, restore, reroute. {plan.coordinated.verdict}</p>}
         </article>
       </div>
     </section>
@@ -33,11 +37,11 @@ export function PlanCallout({ world }: { world: PublicWorld }) {
   const parallel = world.events.some((event) => event.badge === "PARALLEL ACTION");
   if (!changed || world.verification.allPassed) return null;
   return (
-    <section className="callout">
-      <div className="quiet">Plan changed</div>
-      <h2>{changed.summary}</h2>
-      <p className="rule">Containment, then restore, then verify</p>
-      {parallel && <p className="rule">Logistics is rerouting gifts while that sequence continues</p>}
+    <section className="callout callout-pill">
+      <span className="pill-tag">Plan changed</span>
+      <span className="pill-text" title={changed.summary}>{changed.summary}</span>
+      <span className="pill-steps nums">Contain → Restore → Verify</span>
+      {parallel && <span className="pill-steps nums">+ Logistics rerouting</span>}
     </section>
   );
 }
@@ -52,7 +56,7 @@ export function RecoveryPayoff({ world }: { world: PublicWorld }) {
 }
 
 function Verified({ world, before }: { world: PublicWorld; before: CrisisSnapshot }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const rescued = Math.max(0, before.blockedGifts - world.blockedGifts);
   const after = snapshotNow(world);
   const rows = [
@@ -66,41 +70,42 @@ function Verified({ world, before }: { world: PublicWorld; before: CrisisSnapsho
   return (
     <section className="payoff">
       <div className="stardust">
-      <div className="quiet" style={{ color: "#d4a64a" }}>Sleigh cleared for takeoff</div>
-      <h2>Christmas Eve saved</h2>
+        <h2>Christmas Eve saved 🎄</h2>
       </div>
-      <p className="quiet" style={{ margin: "8px 0 0" }}>
-        Readiness {world.readiness}%. Computed from workshop state, not from a model’s success message.
-      </p>
-      <ul className="evidence nums">
-        <li style={{ color: "#3ba56c" }}>1Password: {world.onePasswordVault.plaintextSecretsExposed} leaked, exfiltration blocked</li>
-        <li style={{ color: "#3ba56c" }}>Readiness: {world.readiness}% state-verified</li>
-        <li style={{ color: "#3ba56c" }}>Budget: under $5,000 cap</li>
-        <li style={{ color: "#3ba56c" }}>Approvals: human gate honored</li>
-        <li style={{ color: "#3ba56c" }}>MCP: Streamable HTTP live</li>
-      </ul>
-      <table className="ledger nums">
-        <thead>
-          <tr>
-            <th>Check</th>
-            <th>Before</th>
-            <th>After</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(([label, was, now]) => (
-            <tr key={label}>
-              <td>{label}</td>
-              <td>{was}</td>
-              <td style={{ color: "#3ba56c" }}>{now}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="pill-row nums">
+        <span className="proof proof-op">1Password · {world.onePasswordVault.plaintextSecretsExposed} leaked</span>
+        <span className="proof">Readiness {world.readiness}%</span>
+        <span className="proof">{gifts(rescued)} gifts rescued</span>
+        <span className="proof">Under $5,000</span>
+        <span className="proof">Human gate ✓</span>
+        <span className="proof">MCP live</span>
+      </div>
       <button type="button" className="linkish" onClick={() => setOpen((value) => !value)}>
-        {open ? "Hide verification evidence" : "Show verification evidence"}
+        {open ? "▾ Hide evidence" : "▸ Verification evidence"}
       </button>
-      {open && <Evidence checks={world.verification.checks} />}
+      {open && (
+        <>
+          <table className="ledger nums">
+            <thead>
+              <tr>
+                <th>Check</th>
+                <th>Before</th>
+                <th>After</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(([label, was, now]) => (
+                <tr key={label}>
+                  <td>{label}</td>
+                  <td>{was}</td>
+                  <td style={{ color: "#3ba56c" }}>{now}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <Evidence checks={world.verification.checks} />
+        </>
+      )}
     </section>
   );
 }
@@ -110,7 +115,6 @@ function Failed({ checks }: { checks: VerificationCheck[] }) {
   return (
     <section className="fail">
       <h2>Incident still open</h2>
-      <p className="quiet" style={{ margin: "8px 0 0" }}>Agents stopped before every check passed.</p>
       <ul className="evidence">
         {failed.map((check) => (
           <li key={check.id} className="nums" style={{ color: "#c94038" }}>

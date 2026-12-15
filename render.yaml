@@ -1,0 +1,18 @@
+# Render Blueprint for the SantaOps dashboard.
+# Set every variable in the Render dashboard. This file stores no secret values.
+services:
+  - type: web
+    name: santaops
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        sync: false
+      - key: GROKBOT_WEBHOOK_URL
+        sync: false
+      - key: GROKBOT_WEBHOOK_SECRET
+        sync: false
+      - key: XAI_API_KEY
+        sync: false

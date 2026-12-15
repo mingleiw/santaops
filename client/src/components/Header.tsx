@@ -24,24 +24,26 @@ export function Header({ world, clock, soundOn, mcpOpen, onToggleSound, onToggle
           <span className={`stamp ${open ? "stamp-open" : verified ? "stamp-verified" : ""}`} aria-hidden="true" />
           <div>
             <div className="word">SantaOps</div>
-            <div className="quiet">North Pole dispatch · Simulated workshop</div>
+            <div className="quiet">Command Center</div>
           </div>
         </div>
         <div className="incident">
-          <span className="quiet">Incident</span>
           <strong className={tone}>{label}</strong>
-          <span className="quiet">{open?.title ?? (verified ? "Recovery complete" : "No open incident")}</span>
+          {open && <span className="quiet incident-title">{open.title}</span>}
         </div>
         <div className="mast-actions">
+          <span className={`op-pill ${world.secretsLeaked > 0 || world.onePasswordVault.plaintextSecretsExposed > 0 ? "op-pill-bad" : ""}`} title="1Password Secret Guard">
+            <ShieldIcon size={18} /> 1Password · {world.secretsLeaked + world.onePasswordVault.plaintextSecretsExposed} leaked
+          </span>
           <button type="button" className={`btn ${mcpOpen ? "btn-active" : ""}`} onClick={onToggleMcp}>
-            MCP /mcp · live · {world.mcp.callCount}
+            MCP · {world.mcp.callCount}
           </button>
           <button type="button" className="btn" onClick={onToggleSound}>
             Sound {soundOn ? "on" : "off"}
           </button>
           <span className="quiet nums">{clock}</span>
           <button type="button" className="btn" onClick={onReset}>
-            Reset world
+            Reset
           </button>
         </div>
       </div>
@@ -51,7 +53,7 @@ export function Header({ world, clock, soundOn, mcpOpen, onToggleSound, onToggle
         </p>
       )}
       <div className="crisis-row">
-        <span className="quiet">Inject a crisis</span>
+        <span className="quiet">Crisis</span>
         {DISASTERS.map((disaster) => {
           const active = world.activeScenario === disaster.id && world.severity === "P0";
           return (
@@ -62,5 +64,14 @@ export function Header({ world, clock, soundOn, mcpOpen, onToggleSound, onToggle
         })}
       </div>
     </header>
+  );
+}
+
+export function ShieldIcon({ size = 20 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" style={{ flex: "none" }}>
+      <path d="M12 1.8 3.5 5v6.3c0 5 3.6 9.2 8.5 10.9 4.9-1.7 8.5-5.9 8.5-10.9V5L12 1.8Z" fill="#1A8CFF" />
+      <path d="M12 6.2v11.6M9.4 7.8h5.2" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+    </svg>
   );
 }

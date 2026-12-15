@@ -10,27 +10,27 @@ export function KpiStrip({ world, timeLeft }: { world: PublicWorld; timeLeft: st
       <div className="figure">
         <span className="k">Readiness</span>
         <strong className="nums">{percent(world.readiness)}</strong>
-        <span className="hint">{world.severity === "P0" ? "Recovery in progress" : "Workshop score"}</span>
+        <span className="hint">{world.severity === "P0" ? "Recovering" : "Score"}</span>
       </div>
       <div className="figure">
-        <span className="k">Pending gifts</span>
+        <span className="k">Gifts</span>
         <strong className="nums">{gifts(world.pendingGifts)}</strong>
-        <span className={`hint ${world.blockedGifts > 0 ? "bad" : ""}`}>{world.blockedGifts > 0 ? `${gifts(world.blockedGifts)} blocked` : "None blocked"}</span>
+        <span className={`hint ${world.blockedGifts > 0 ? "bad" : ""}`}>{world.blockedGifts > 0 ? `${gifts(world.blockedGifts)} blocked` : "All clear"}</span>
       </div>
       <div className="figure">
         <span className="k">Time left</span>
         <strong className="nums">{timeLeft}</strong>
-        <span className="hint">{world.clock.running ? "Simulated clock running" : world.crisisBefore ? "Clock held" : "Starts with a crisis"}</span>
+        <span className="hint">{world.clock.running ? "Running" : world.crisisBefore ? "Held" : "Standby"}</span>
       </div>
       <div className="figure">
         <span className="k">Budget left</span>
         <strong className="nums">{money(world.budget.remaining)}</strong>
-        <span className="hint">{money(world.budget.spent)} spent of {money(world.budget.total)}</span>
+        <span className="hint">{money(world.budget.spent)} spent</span>
       </div>
       <div className="figure">
-        <span className="k">Secrets leaked</span>
+        <span className="k">Leaked</span>
         <strong className={`nums ${leaked ? "bad" : "good"}`}>{world.secretsLeaked}</strong>
-        <span className="hint">{leaked ? "Leak detected" : "1Password watch"}</span>
+        <span className="hint">{leaked ? "Leak!" : "1Password"}</span>
       </div>
     </section>
     <section className="crew" aria-label="North Pole bot crew">
@@ -43,8 +43,7 @@ export function KpiStrip({ world, timeLeft }: { world: PublicWorld; timeLeft: st
             <div className="crew-copy">
               <strong>{bot.name}</strong>
               <span className="quiet" style={{ display: "block" }}>{bot.title}</span>
-              <span className="quiet" style={{ display: "block" }}>{bot.outfit}</span>
-              <span className={`nums ${live ? "" : "quiet"}`} style={{ display: "block", marginTop: 4, fontSize: 12 }}>
+              <span className={`nums ${live ? "" : "quiet"}`} style={{ display: "block", marginTop: 4, fontSize: 15, fontWeight: 500 }}>
                 {statusLabel(agent.state)}
               </span>
             </div>

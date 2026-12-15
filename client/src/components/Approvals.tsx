@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ApprovalPhase, ApprovalView } from "@shared/types";
 import { Portrait, actorRole } from "../bots";
 import { money } from "../format";
@@ -11,49 +12,52 @@ export function Approvals({
   approvals: ApprovalView[];
   onDecide: (id: string, decision: "approve" | "deny") => void;
 }) {
+  const [showHistory, setShowHistory] = useState(false);
   const pending = approvals.filter((approval) => approval.status === "pending");
-  const recent = approvals.filter((approval) => approval.status !== "pending").slice(-3).reverse();
+  const history = approvals.filter((approval) => approval.status !== "pending").reverse();
   return (
     <section className="panel">
       <div className="panel-head">
         <h2>Human approval</h2>
-        <span className="quiet nums">{pending.length} waiting</span>
+        <span className={`op-count nums ${pending.length > 0 ? "op-count-hot" : ""}`}>{pending.length} waiting</span>
       </div>
-      {pending.length === 0 && <p className="quiet">The gate is armed. Restores, revokes, and reroutes of $800 or more wait here.</p>}
+      {pending.length === 0 && <p className="quiet">Gate armed · $800+ actions wait here</p>}
       {pending.map((approval) => (
-        <article key={approval.id} className="approval with-face">
+        <article key={approval.id} className="approval with-face approval-hot">
           {actorRole(approval.requestedBy) && <Portrait role={actorRole(approval.requestedBy)!} size={64} live />}
           <div className="approval-top" style={{ flex: 1 }}>
-            <div>
-              <div className="nums quiet">
-                {approval.action.replaceAll("_", " ")} · {approval.id}
+            <div style={{ minWidth: 0 }}>
+              <div className="approval-title">
+                {approval.action.replaceAll("_", " ")} · {approval.target}
+                <span className="cost-badge nums">{approval.estimatedCost > 0 ? money(approval.estimatedCost) : "no charge"}</span>
               </div>
-              <div style={{ marginTop: 4, fontSize: 18 }}>{approval.target}</div>
-              <p style={{ margin: "8px 0 0" }}>{approval.reason}</p>
-              <p className="quiet" style={{ margin: "8px 0 0" }}>
-                Requested by {approval.requestedBy} at {stamp(approval.createdAt)} · {approval.estimatedCost > 0 ? `estimate ${money(approval.estimatedCost)}` : "no charge"}
-              </p>
-              <Lifecycle approval={approval} />
+              <p className="approval-reason" title={approval.reason}>{approval.reason}</p>
             </div>
-            <div className="actions">
-              <button type="button" className="btn btn-primary" onClick={() => onDecide(approval.id, "approve")}>
+            <div className="actions actions-big">
+              <button type="button" className="btn btn-primary btn-xl" onClick={() => onDecide(approval.id, "approve")}>
                 Approve
               </button>
-              <button type="button" className="btn btn-deny" onClick={() => onDecide(approval.id, "deny")}>
+              <button type="button" className="btn btn-deny btn-xl" onClick={() => onDecide(approval.id, "deny")}>
                 Deny
               </button>
             </div>
           </div>
         </article>
       ))}
-      {recent.map((approval) => (
-        <article key={approval.id} className="approval">
-          <div className="nums quiet">
-            {approval.id} · {approval.action.replaceAll("_", " ")} · {approval.target}
-          </div>
-          <Lifecycle approval={approval} />
-        </article>
-      ))}
+      {history.length > 0 && (
+        <button type="button" className="linkish" onClick={() => setShowHistory((value) => !value)}>
+          {showHistory ? "▾" : "▸"} Resolved ({history.length})
+        </button>
+      )}
+      {showHistory &&
+        history.map((approval) => (
+          <article key={approval.id} className="approval">
+            <div className="nums quiet">
+              {approval.id} · {approval.action.replaceAll("_", " ")} · {approval.target}
+            </div>
+            <Lifecycle approval={approval} />
+          </article>
+        ))}
     </section>
   );
 }

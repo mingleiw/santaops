@@ -13,8 +13,10 @@ async function main(): Promise<void> {
     app.use(vite.middlewares);
   }
   const port = Number(process.env.PORT) || 3000;
-  app.listen(port, () => {
-    console.log(`SantaOps listening on http://localhost:${port}`);
+  // Render's proxy connects over IPv4. Bind every interface, not the loopback address.
+  const host = "0.0.0.0";
+  app.listen(port, host, () => {
+    console.log(`SantaOps listening on http://${host}:${port}`);
   });
 }
 
